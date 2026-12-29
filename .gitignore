@@ -1,8 +1,9 @@
 node_modules
 dist
 coverage
-.env
-.env.local
 public/data
 .DS_Store
 scan-data
+.vercel
+.env*
+!.env.example

@@ -35,6 +35,15 @@ export const FEEDS: readonly Feed[] = [
   { id: 'mako', name: 'N12', url: 'https://rcs.mako.co.il/rss/news-military.xml' },
   { id: 'google-1', name: 'Google News: חסימות', url: googleNews('חסימות כבישים הפגנה'), isAggregator: true },
   { id: 'google-2', name: 'Google News: כביש נחסם', url: googleNews('כביש נחסם מפגינים'), isAggregator: true },
+  {
+    // These outlets refuse GitHub's servers, so their public headlines come through Google News.
+    id: 'google-3',
+    name: 'Google News: מעריב, ערוץ 14, ערוץ 7',
+    url: googleNews(
+      '(site:maariv.co.il OR site:c14.co.il OR site:inn.co.il) -site:sport1.maariv.co.il (הפגנה OR מפגינים OR חסימת)',
+    ),
+    isAggregator: true,
+  },
 ];
 
 /** Outlets we accept through an aggregator, by site address. Names alone are easy to imitate. */
