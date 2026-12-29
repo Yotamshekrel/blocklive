@@ -1,0 +1,46 @@
+.back { display: inline-flex; align-items: center; min-height: 44px; }
+
+.details { display: grid; gap: 0.75rem; padding: 0.5rem 1rem 2rem; overflow-wrap: anywhere; }
+.details-head { position: relative; display: grid; gap: 0.25rem; padding-block: 0.25rem; padding-inline-start: 1.25rem; }
+.details-status { font-size: 1.125rem; font-weight: 800; }
+.details-time { font-size: 2rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.details h2 { margin-top: 0.75rem; }
+.roads li, .sources li { padding: 0.625rem 0; border-bottom: 1px solid var(--rule); }
+.roads li { font-size: 1.125rem; }
+.sources li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; }
+.sources a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 700; }
+.sources span { font-size: 0.875rem; color: var(--text-quiet); }
+
+.facts > div { padding: 0.625rem 0; border-bottom: 1px solid var(--rule); }
+.facts dt { font-size: 0.9375rem; }
+
+.prose { max-width: 42rem; margin: 0 auto; padding: 0.5rem 1rem 3rem; }
+.prose h1 { font-size: 2rem; margin-bottom: 1rem; }
+.prose h2 { font-size: 1.375rem; margin: 2rem 0 0.5rem; }
+.prose p + p { margin-top: 0.75rem; }
+.prose ul { list-style: disc; padding-inline-start: 1.25rem; }
+.prose .quiet { margin-top: 2rem; }
+
+.admin { max-width: 75rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.admin h2 { margin: 2.5rem 0 0.75rem; font-size: 1.375rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+th, td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+th { background: var(--bg-quiet); }
+tr[data-hidden='true'] td:not(.row-actions) { color: var(--text-quiet); text-decoration: line-through; }
+td[data-ok='true'] { color: var(--green); }
+td[data-ok='false'] { color: var(--red); font-weight: 700; }
+.row-actions { white-space: nowrap; }
+.row-actions .text-button { margin-inline-end: 0.75rem; }
+
+.form { display: grid; gap: 1rem; max-width: 40rem; padding: 1rem 0; }
+.form label { display: grid; gap: 0.25rem; }
+.form label > span { font-weight: 700; }
+.form :is(input, select, textarea) {
+  width: 100%; min-height: 44px; padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control); border-radius: 2px; background: var(--bg);
+}
+.form-pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.form-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+.form .button { justify-self: start; }
+.form-error { color: var(--red); font-weight: 700; }
