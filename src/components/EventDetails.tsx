@@ -4,7 +4,7 @@ import { israelClock, israelDay, israelDayLabel } from '../../shared/time.ts';
 import { dayName } from '../filters.ts';
 import { Link } from '../router.tsx';
 import { useTitle } from '../useTitle.ts';
-import { placeTitle } from './EventRow.tsx';
+import { placeTitle, sourceLabel } from './EventRow.tsx';
 
 const CLOSURE_TEXT: Record<BlockEvent['closure'], string> = {
   approved: 'המשטרה פרסמה את הרחובות שאושרו לחסימה.',
@@ -49,7 +49,7 @@ export function EventDetails({ event, now }: { event: BlockEvent | null; now: nu
               {source.outlet}
               <span className="visually-hidden"> (נפתח בחלון חדש)</span>
             </a>
-            <span>{source.official ? 'מקור רשמי' : 'לא רשמי'}. {sourceTime(source)}</span>
+            <span>{sourceLabel(source)}. {sourceTime(source)}</span>
           </li>
         ))}
       </ul>

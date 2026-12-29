@@ -1,13 +1,23 @@
-import type { BlockEvent } from '../../shared/event.ts';
+import type { BlockEvent, EventSource } from '../../shared/event.ts';
 import { eventStatus, isAllDay } from '../../shared/status.ts';
 import { israelClock } from '../../shared/time.ts';
 import { Link, eventPath } from '../router.tsx';
+
+export function sourceLabel(source: EventSource): string {
+  if (source.official) return 'מקור רשמי';
+  return source.organizer ? 'מארגני המחאה, לא רשמי' : 'לא רשמי';
+}
+
+function eventLabel(event: BlockEvent): string {
+  if (event.official) return 'מקור רשמי';
+  return event.sources.every((source) => source.organizer) ? 'מארגני המחאה, לא רשמי' : 'לא רשמי';
+}
 
 export function sourceSummary(event: BlockEvent): string {
   const outlets = event.sources.map((source) => source.outlet);
   const shown = outlets.slice(0, 2).join(', ');
   const more = outlets.length > 2 ? ` ועוד ${outlets.length - 2}` : '';
-  return `${event.official ? 'מקור רשמי' : 'לא רשמי'}: ${shown}${more}`;
+  return `${eventLabel(event)}: ${shown}${more}`;
 }
 
 export function placeTitle(event: BlockEvent): string {

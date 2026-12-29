@@ -1,4 +1,5 @@
-import { addDays, israelDay, israelTimeToIso } from '../../shared/time.ts';
+import { israelDay } from '../../shared/time.ts';
+import { findDay, statesDay } from './day.ts';
 import type { NewsItem } from './feeds.ts';
 import type { Report } from './report.ts';
 
@@ -12,6 +13,17 @@ const REOPENED_ROAD = /נפתח\S* (?:מחדש )?לתנועה|נפתח\S* מחד
 const PLANNED =
   /ייחס|יחסמ|ייסגר|צפי|צפוי|עשוי|עלול|מחר|ייתכנו|יתקיימ|תתקיים|לקראת|היערכות|הערכות|נערכ|יפגינ|מתוכננ|במוצ/;
 const BLOCKING = /נחסם|נחסמ|חוסמ|חסמו|חסומ|חסום|לחסום|חסימ/;
+
+const DEMONSTRATION = /הפגנ(?:ה|ת|ות)(?![א-ת])|עצרת|צעדת|מחאה|מחאת|יפגינו/;
+/** Most protest headlines look back, comment or report a cancellation. */
+const NOT_AN_ANNOUNCEMENT =
+  /אחרי|לאחר|בעקבות|בצל |ברקע|בגלל|אתמול|אמש|פצוע|נפצע|נפגע|עצור|נעצר|מעצר|אישום|נאשם|חשוד|תביעה|בג"ץ|דיון|נזק|תיעוד|צפו|דעה|אלימות|התפרע|תקף|הותקף|הפגינו|הגיע|השתתפו|בוטל|נדח|זיכרון|האו"ם/;
+const PROTEST_NAME = 'ה?(?:הפגנ|עצרת|מחאה|צעד|משמר)[א-ת]*';
+const CANCELLED = new RegExp(
+  `${PROTEST_NAME}(?:\\s+\\S+){0,8}\\s+(?:מ?בוטל|נדח|לא [תי]תקיי[מם]|לא [תי]יער[כך])|` +
+    `(?:ביטול|ביטלו|ביטלנו|מבטלים|דוחים|דחינו|דחיית)\\s+(?:את\\s+)?${PROTEST_NAME}`,
+);
+const BLOCKED_NOW = /נחסם|נחסמ|חוסמ|חסמו/;
 
 const CITIES = [
   'תל אביב', 'ירושלים', 'חיפה', 'בני ברק', 'רמת גן', 'גבעתיים', 'חולון', 'בת ים', 'ראשון לציון',
@@ -40,18 +52,39 @@ const SPOTS: ReadonlyArray<readonly [RegExp, string, string | null]> = [
   [/כיכר פריז/, 'כיכר פריז', 'ירושלים'],
   [/גשר המיתרים/, 'גשר המיתרים', 'ירושלים'],
   [/הכניסה לירושלים|כניסה לירושלים/, 'הכניסה לעיר', 'ירושלים'],
+  // "בגין" is also a surname and the word for "because of", so a road word or prefix is needed.
+  [/^(?=.*ירושל).*(?:(?:^|\s)[בל]בגין|(?:כביש|שדרות) (?:מנחם )?בגין)(?![א-ת])/, 'כביש בגין', 'ירושלים'],
+  [/(?:(?:^|\s)[בל]בגין|דרך (?:מנחם )?בגין)(?![א-ת])/, 'דרך מנחם בגין', null],
   [/ז'?בוטינסקי/, "ציר ז'בוטינסקי", null],
 ];
 const JUNCTION = /(?:ב|ל|מ|ה)?(צומת|מחלף)\s+([א-ת"'-]{2,}(?:\s(?:יבנה|חנה|שמונה|עקיבא|סבא|תקווה))?)/;
 const ROAD_NUMBER = /כביש\s+(?:מס(?:פר)?'?\s*)?(\d{1,4})(?!\d)/;
 const CLOCK_RANGE = /(?:בין|מ-?|החל מ-?|משעה|בשעה|שעות)\s*(\d{1,2}:\d{2})(?:\s*(?:ל-?|עד|ועד|-|–)\s*(\d{1,2}:\d{2}))?/;
 
+/** A demonstration announced ahead, with a time and a place, even when closures are not mentioned. */
+function isAnnouncement(title: string): boolean {
+  return (
+    DEMONSTRATION.test(title) &&
+    statesDay(title) &&
+    !NOT_AN_ANNOUNCEMENT.test(title) &&
+    !isCancelled(title) &&
+    !BLOCKED_NOW.test(title) &&
+    findPlace(title) !== null
+  );
+}
+
 export function isCandidate(item: Pick<NewsItem, 'title' | 'summary'>): boolean {
   const text = `${item.title} ${item.summary}`;
   // A reopening only cancels an earlier report, so it needs no mention of a protest.
   const isRelevant = PROTEST_WORDS.test(text) || REOPENED_ROAD.test(item.title);
-  return ROAD_WORDS.test(text) && isRelevant && !ABROAD.test(item.title);
+  const isAboutRoads = ROAD_WORDS.test(text) && isRelevant;
+  return (isAboutRoads || isAnnouncement(item.title)) && !isAbroad(item.title);
 }
+
+/** The demonstration itself is off. "Cancelling a law" does not count. */
+export const isCancelled = (text: string): boolean => CANCELLED.test(text);
+
+export const isAbroad = (text: string): boolean => ABROAD.test(text);
 
 export function findCity(text: string): string | null {
   const alias = CITY_ALIASES.find(([pattern]) => pattern.test(text));
@@ -73,37 +106,7 @@ export function findPlace(text: string): Pick<Report, 'place' | 'city'> | null {
   return city ? { place: city, city } : null;
 }
 
-const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] as const;
-const WEEKDAY = /יום (ראשון|שני|שלישי|רביעי|חמישי|שישי)|(שבת|מוצ"ש)/;
-const DATE = /(?<![\d:.])(\d{1,2})[./](\d{1,2})(?![\d:])/;
-const UNCLEAR_DAY = /השבוע|שבוע הבא|בקרוב|בימים הקרובים|סוף השבוע|החודש/;
-
-/** The day a headline talks about, or null when it is not clear. Never a guess. */
-function findDay(text: string, publishedDay: string): string | null {
-  const date = DATE.exec(text);
-  if (date) return dateInHeadline(Number(date[1]), Number(date[2]), publishedDay);
-  if (/מחרתיים/.test(text)) return addDays(publishedDay, 2);
-  if (/מחר/.test(text)) return addDays(publishedDay, 1);
-  const named = WEEKDAY.exec(text);
-  if (named) {
-    const wanted = WEEKDAYS.indexOf((named[1] ?? 'שבת') as (typeof WEEKDAYS)[number]);
-    const current = new Date(`${publishedDay}T12:00:00Z`).getUTCDay();
-    return addDays(publishedDay, (wanted - current + WEEKDAYS.length) % WEEKDAYS.length);
-  }
-  return UNCLEAR_DAY.test(text) ? null : publishedDay;
-}
-
-function dateInHeadline(day: number, month: number, publishedDay: string): string | null {
-  const year = Number(publishedDay.slice(0, 4));
-  const inYear = (value: number) => {
-    const noon = israelTimeToIso(value, month, day, 12, 0);
-    return noon ? israelDay(new Date(noon)) : null;
-  };
-  const thisYear = inYear(year);
-  return thisYear && thisYear < publishedDay ? inYear(year + 1) : thisYear;
-}
-
-const padClock = (value: string | undefined): string | null => {
+export const padClock = (value: string | undefined): string | null => {
   if (!value) return null;
   const padded = value.padStart(5, '0');
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(padded) ? padded : null;
@@ -114,14 +117,14 @@ export function extractByKeywords(item: NewsItem): Report[] {
   const { title, summary } = item;
   const mode = OPENED.test(title)
     ? 'opened'
-    : PLANNED.test(title)
+    : PLANNED.test(title) || isAnnouncement(title)
       ? 'planned'
       : BLOCKING.test(title)
         ? 'blocking'
         : null;
   const place = findPlace(title) ?? findPlace(summary);
-  if (!mode || !place) return [];
   const isPlanned = mode === 'planned';
+  if (!mode || !place || (isPlanned && isCancelled(title))) return [];
   const publishedDay = israelDay(new Date(item.publishedAt));
   const day = isPlanned ? findDay(title, publishedDay) : publishedDay;
   if (!day) return [];

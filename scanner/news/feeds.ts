@@ -9,6 +9,8 @@ export interface NewsItem {
   url: string;
   publishedAt: string;
   outlet: string;
+  /** Published by the people who organise the demonstration. */
+  organizer?: boolean;
 }
 
 export interface Feed {
@@ -42,6 +44,18 @@ export const FEEDS: readonly Feed[] = [
     url: googleNews(
       '(site:maariv.co.il OR site:c14.co.il OR site:inn.co.il) -site:sport1.maariv.co.il (הפגנה OR מפגינים OR חסימת)',
     ),
+    isAggregator: true,
+  },
+  {
+    id: 'google-4',
+    name: 'Google News: הפגנות קרובות',
+    url: googleNews('(הפגנה OR הפגנת OR עצרת OR מחאה) (הערב OR מחר OR "מוצאי שבת")'),
+    isAggregator: true,
+  },
+  {
+    id: 'google-5',
+    name: 'Google News: מוקדי הפגנות',
+    url: googleNews('(הפגנה OR הפגנת OR מפגינים) (קפלן OR בגין OR איילון OR "כיכר הבימה" OR "כיכר פריז" OR צומת)'),
     isAggregator: true,
   },
 ];

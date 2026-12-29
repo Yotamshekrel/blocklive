@@ -73,6 +73,15 @@ describe('coordinates', () => {
     await addCoordinates([makeEvent()], cache, fetcher, NOW, noPause);
     expect(fetcher.mock.calls.length).toBe(calls);
   });
+  test('without a city, only a place with the same name gets a pin', async () => {
+    const fetcher = answer({
+      'צומת גולני': [35.32, 32.62, 'צומת עפולה עילית, גולני, עפולה, ישראל'],
+      'צומת גומא': [35.57, 33.17, 'צומת גומא, 90, ישראל'],
+    });
+    const rows = ['צומת גולני', 'צומת גומא'].map((place) => makeEvent({ id: place, place, city: null, roads: [] }));
+    const { events } = await addCoordinates(rows, {}, fetcher, NOW, noPause);
+    expect(events.map((e) => e.coords)).toEqual([null, [35.57, 33.17]]);
+  });
   test('does not mistake the Tel Aviv district for the city', async () => {
     const fetcher = answer({
       'תל אביב': [34.78, 32.08, 'תל־אביב–יפו, נפת תל אביב, מחוז תל אביב, ישראל'],
@@ -148,6 +157,15 @@ describe('runScan', () => {
     const asked = vi.fn(network(true, false));
     await runScan({ ...base, geminiKey: 'k', state: failed.state, fetcher: asked });
     expect(asked.mock.calls.some(([url]) => url.includes('googleapis'))).toBe(true);
+  });
+  test('adds what organisers publish, and one failing channel does not stop the scan', async () => {
+    const page = `<div class="tgme_widget_message_wrap"><div data-post="good/1"><div class="js-message_text">הפגנה מחר 20:00 בכיכר החטופים</div>
+      <time datetime="2026-12-30T08:00:00+00:00"></time></div></div>`;
+    const fetcher: Fetcher = async (url) => (url === 'https://t.me/s/good' ? new Response(page) : network(true)(url));
+    const organizers = [{ id: 'org-good', name: 'מארגן', channel: 'good' }, { id: 'org-bad', name: 'אחר', channel: 'bad' }];
+    const { data } = await runScan({ ...base, organizers, fetcher });
+    expect(dataFileSchema.parse(data).events.find((e) => e.place === 'כיכר החטופים')?.sources[0]).toMatchObject({ organizer: true });
+    expect(data.health.filter((h) => h.id.startsWith('org-')).map((h) => h.ok)).toEqual([true, false]);
   });
   test('refuses to publish when every source fails', async () => {
     await expect(runScan({ ...base, fetcher: async () => { throw new Error('x'); } })).rejects.toThrow('Every source');

@@ -8,6 +8,8 @@ export const sourceSchema = z.object({
   url: httpUrl,
   publishedAt: isoDate.nullable(),
   official: z.boolean(),
+  /** Published by the organisers of the demonstration. */
+  organizer: z.boolean().optional(),
 });
 
 /**

@@ -14,7 +14,7 @@ const placeKey = (report: Pick<Report, 'place' | 'city'>): string =>
   `${report.city ? comparable(report.city) : ''}|${comparable(report.place)}`;
 
 function toSource(item: NewsItem): EventSource {
-  return { outlet: item.outlet, url: item.url, publishedAt: item.publishedAt, official: false };
+  return { outlet: item.outlet, url: item.url, publishedAt: item.publishedAt, official: false, ...(item.organizer && { organizer: true }) };
 }
 
 function mergeSources(items: readonly NewsItem[]): EventSource[] {
@@ -43,15 +43,18 @@ function isReopened(report: SourcedReport, openings: readonly SourcedReport[]): 
 }
 
 function toNewsEvent(group: readonly SourcedReport[]): BlockEvent {
-  const newest = [...group].sort((a, b) => b.item.publishedAt.localeCompare(a.item.publishedAt))[0]!;
+  const newestFirst = [...group].sort((a, b) => b.item.publishedAt.localeCompare(a.item.publishedAt));
+  const newest = newestFirst[0]!;
   const isBlocking = newest.mode === 'blocking';
-  const timed = group.find((report) => report.startClock) ?? newest;
+  const timed = newestFirst.find((report) => report.startClock) ?? newest;
   const start = !isBlocking && timed.startClock ? dayAndClockToIso(newest.day, timed.startClock) : null;
   const end = start && timed.endClock ? dayAndClockToIso(newest.day, timed.endClock) : null;
+  const isFromOrganizers = group.every((report) => report.item.organizer);
+  const plannedTitle = isFromOrganizers ? 'הפגנה שפרסמו המארגנים' : 'הפגנה שפורסמה בחדשות';
   return {
     id: `news-${shortHash(`${newest.mode}|${newest.day}|${placeKey(newest)}`)}`,
     kind: 'demonstration',
-    title: isBlocking ? 'דיווח על חסימה בגלל הפגנה' : 'הפגנה שפורסמה בחדשות',
+    title: isBlocking ? 'דיווח על חסימה בגלל הפגנה' : plannedTitle,
     city: newest.city,
     place: newest.place,
     roads: [],

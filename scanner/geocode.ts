@@ -41,6 +41,10 @@ export function isInCity(address: string, city: string): boolean {
     .some((part) => comparable(part) === wanted || comparable(part).startsWith(`${wanted} `));
 }
 
+/** With no city to check against, a similar name elsewhere in the country is a wrong pin. */
+const isNamed = (address: string, name: string): boolean =>
+  comparable(address.split(',')[0] ?? '') === comparable(name);
+
 /** Search phrases from the most exact to the least. */
 export function placeQueries(place: string, city: string | null): string[] {
   const parts = place.split(',').map((part) => part.trim());
@@ -76,7 +80,7 @@ export async function addCoordinates(
       // The service happily answers with a same-named street in the next town.
       const hit = answerSchema
         .parse(await readBody(response))
-        .find((row) => !city || isInCity(row.display_name, city));
+        .find((row) => (city ? isInCity(row.display_name, city) : isNamed(row.display_name, query)));
       const coords: Coords | null = hit ? [hit.lon, hit.lat] : null;
       failures = 0;
       nextCache = { ...nextCache, [query]: { coords, at: now } };

@@ -7,6 +7,7 @@ import { buildNewsEvents, mergeEvents, withinWindow, type SourcedReport } from '
 import { FEEDS, fetchFeed, type Feed, type NewsItem } from './news/feeds.ts';
 import { MAX_ITEMS_PER_CALL, extractWithGemini } from './news/gemini.ts';
 import { extractByKeywords, isCandidate } from './news/keywords.ts';
+import { ORGANIZERS, readOrganizer, type Organizer } from './organizers/read.ts';
 import { scanPolice } from './police.ts';
 import type { ScanState } from './state.ts';
 
@@ -18,6 +19,7 @@ export interface ScanInput {
   geminiKey?: string | undefined;
   geminiModel?: string | undefined;
   feeds?: readonly Feed[];
+  organizers?: readonly Organizer[];
   pause?: (ms: number) => Promise<void>;
 }
 
@@ -96,16 +98,21 @@ const previousPolice = (previous: DataFile | null): BlockEvent[] =>
 
 export async function runScan(input: ScanInput): Promise<{ data: DataFile; state: ScanState }> {
   const feeds = input.feeds ?? FEEDS;
-  const [police, ...news] = await Promise.all([
+  const organizers = input.organizers ?? ORGANIZERS;
+  const [police, news, announced] = await Promise.all([
     readSource({ id: 'police', name: 'משטרת ישראל' }, input, () => scanPolice(input.fetcher)),
-    ...feeds.map((feed) => readSource(feed, input, () => fetchFeed(feed, input.fetcher, input.now))),
+    Promise.all(feeds.map((feed) => readSource(feed, input, () => fetchFeed(feed, input.fetcher, input.now)))),
+    Promise.all(
+      organizers.map((entry) => readSource(entry, input, () => readOrganizer(entry, input.fetcher, input.now))),
+    ),
   ]);
-  const health = [police.health, ...news.map((result) => result.health)];
+  const health = [police.health, ...[...news, ...announced].map((result) => result.health)];
   if (health.every((entry) => !entry.ok)) throw new Error('Every source failed; keeping the previous data');
 
   const newsState = await updateNews(news.flatMap((result) => result.rows), input);
   const policeEvents = police.health.ok ? police.rows : previousPolice(input.previous);
-  const merged = mergeEvents(policeEvents, buildNewsEvents(sourcedReports(newsState)));
+  const reports = [...sourcedReports(newsState), ...announced.flatMap((result) => result.rows)];
+  const merged = mergeEvents(policeEvents, buildNewsEvents(reports));
   const { events, cache } = await addCoordinates(
     withinWindow(merged, input.now, DAYS_AHEAD),
     input.state.geo,
