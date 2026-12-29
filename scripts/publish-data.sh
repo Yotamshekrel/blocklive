@@ -9,6 +9,9 @@ export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 
 events=$(git hash-object -w "$DATA_DIR/events.json")
 state=$(git hash-object -w "$DATA_DIR/state.json")
-tree=$(printf '100644 blob %s\tevents.json\n100644 blob %s\tstate.json\n' "$events" "$state" | git mktree)
+# Vercel reads its settings from the pushed branch, so this branch must opt out of deployments itself.
+vercel=$(printf '{ "git": { "deploymentEnabled": false } }\n' | git hash-object -w --stdin)
+tree=$(printf '100644 blob %s\tevents.json\n100644 blob %s\tstate.json\n100644 blob %s\tvercel.json\n' \
+  "$events" "$state" "$vercel" | git mktree)
 commit=$(git commit-tree "$tree" -m 'data: update')
 git push --quiet --force origin "$commit:refs/heads/data"
