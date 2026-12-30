@@ -19,6 +19,9 @@ const reported = (): BlockEvent =>
   });
 const planned = (): BlockEvent =>
   makeEvent({ id: 'police-2', day: dayOf(48 * HOUR), start: iso(48 * HOUR), end: null, closure: 'approved', roads: ['קפלן', 'בגין'] });
+const demonstration = (): BlockEvent =>
+  makeEvent({ id: 'police-3', city: 'חיפה', place: 'מרכז חורב', day: dayOf(48 * HOUR), start: iso(48 * HOUR), end: null });
+const searchBox = () => screen.getByLabelText<HTMLInputElement>(/^חיפוש לפי/);
 
 function serve(events: BlockEvent[], isUp = true) {
   vi.stubGlobal('fetch', async (url: string) => {
@@ -55,17 +58,22 @@ afterEach(() => {
 });
 
 describe('home', () => {
-  test('lists a reported closure with its status and source in words', async () => {
+  test('a town opens to a reported closure with its status and source in words', async () => {
     serve([reported()]);
     await open('/');
-    const row = screen.getByRole('link', { name: /כביש 4, בני ברק/ });
+    expect(screen.getByText('חסימה אחת.')).toBeTruthy();
+    const row = screen.getByRole('link', { name: /כביש 4/ });
     expect(row.textContent).toContain('חסום עכשיו');
     expect(row.textContent).toContain('לא רשמי: ynet');
   });
-  test('opens an event and comes back', async () => {
-    serve([planned()]);
+  test('towns start folded, open on request and stay open after visiting an event', async () => {
+    serve([planned(), demonstration()]);
     await open('/');
-    fireEvent.click(screen.getByRole('button', { name: 'לכל השבוע' }));
+    const town = () => screen.getByRole('button', { name: /^תל אביב/ });
+    expect(town().getAttribute('aria-expanded')).toBe('false');
+    expect(town().textContent).toContain('חסימה אחת');
+    expect(screen.queryByRole('link', { name: /רחוב קפלן/ })).toBeNull();
+    fireEvent.click(town());
     fireEvent.click(screen.getByRole('link', { name: /רחוב קפלן/ }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('רחוב קפלן, תל אביב');
     expect(screen.getByText(/שעת סיום לא פורסמה/)).toBeTruthy();
@@ -74,12 +82,67 @@ describe('home', () => {
     fireEvent.click(screen.getByRole('link', { name: /חזרה/ }));
     expect(window.location.pathname).toBe('/');
     expect(document.title).toBe('BlockLive: חסימות כבישים בגלל הפגנות');
+    expect(town().getAttribute('aria-expanded')).toBe('true');
   });
-  test('remembers the chosen city', async () => {
-    serve([reported()]);
+  test('a demonstration alone is never called a closure', async () => {
+    serve([demonstration()]);
     await open('/');
-    fireEvent.change(screen.getByLabelText('עיר'), { target: { value: 'בני ברק' } });
-    expect(window.localStorage.getItem('blocklive.city')).toBe('בני ברק');
+    expect(screen.getByText('לא פורסמה חסימה. יש הפגנה אחת.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^רק חסימות/ }));
+    expect(screen.getByText(/לא מצאנו חסימות/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /להציג גם הפגנות/ }));
+    expect(screen.getByRole('link', { name: /מרכז חורב/ })).toBeTruthy();
+  });
+  test('searching filters while typing, keeps the address and remembers the town', async () => {
+    serve([planned(), demonstration()]);
+    await open('/');
+    fireEvent.change(searchBox(), { target: { value: 'חייפה' } });
+    expect(screen.getByRole('link', { name: /מרכז חורב/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^תל אביב/ })).toBeNull();
+    expect(document.querySelector('.understood')?.textContent).toContain('חיפשנו חיפה במקום');
+    fireEvent.change(searchBox(), { target: { value: 'חיפה' } });
+    expect(decodeURIComponent(window.location.hash)).toBe('#q=חיפה');
+    expect(window.localStorage.getItem('blocklive.city')).toBe('חיפה');
+    fireEvent.click(screen.getByRole('button', { name: 'ניקוי' }));
+    expect(window.location.hash).toBe('');
+    expect(document.activeElement).toBe(searchBox());
+    fireEvent.click(screen.getByRole('button', { name: 'חיפה' }));
+    expect(searchBox().value).toBe('חיפה');
+  });
+  test('a search link opened in the same tab is searched, the skip link is not', async () => {
+    serve([planned(), demonstration()]);
+    await open('/');
+    const go = (hash: string) => act(() => {
+      window.location.hash = hash;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    go('q=' + encodeURIComponent('חיפה'));
+    expect(searchBox().value).toBe('חיפה');
+    go('main');
+    expect(searchBox().value).toBe('חיפה');
+  });
+  test('a town without events offers the closest one', async () => {
+    serve([planned()]);
+    await open('/#q=' + encodeURIComponent('רעננה'));
+    fireEvent.click(screen.getByRole('button', { name: /תל אביב.*ק"מ/ }));
+    expect(searchBox().value).toBe('תל אביב');
+    expect(screen.getByRole('link', { name: /רחוב קפלן/ })).toBeTruthy();
+  });
+  test('a day in the search replaces the day buttons', async () => {
+    serve([demonstration()]);
+    await open('/');
+    expect(screen.getByRole('button', { name: /^השבוע/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^עכשיו/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'מחר' }));
+    expect(screen.queryByRole('button', { name: /^השבוע/ })).toBeNull();
+    expect(document.querySelector('.understood')?.textContent).toBe('מחר');
+  });
+  test('on a phone the map waits for a tap', async () => {
+    serve([demonstration()]);
+    await open('/');
+    expect(screen.queryByLabelText('מפת החסימות וההפגנות')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'מפה' }));
+    expect(screen.getByLabelText('מפת החסימות וההפגנות')).toBeTruthy();
   });
   test('an empty list does not promise open roads', async () => {
     serve([]);

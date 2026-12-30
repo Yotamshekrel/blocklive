@@ -91,11 +91,13 @@ function createPinElement(pin: Pin): HTMLElement {
 interface MapViewProps {
   events: readonly BlockEvent[];
   selected: BlockEvent | null;
+  /** Events of the town the reader opened. */
+  focused: readonly BlockEvent[];
   theme: Theme;
   now: number;
 }
 
-export default function MapView({ events, selected, theme, now }: MapViewProps) {
+export default function MapView({ events, selected, focused, theme, now }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
@@ -113,7 +115,7 @@ export default function MapView({ events, selected, theme, now }: MapViewProps) 
         locale: {
           'NavigationControl.ZoomIn': 'הגדלה',
           'NavigationControl.ZoomOut': 'הקטנה',
-          'Map.Title': 'מפת חסימות',
+          'Map.Title': 'מפת חסימות והפגנות',
           'AttributionControl.ToggleAttribution': 'זכויות יוצרים של המפה',
           'CooperativeGesturesHandler.MobileHelpText': 'הזיזו את המפה בשתי אצבעות',
         },
@@ -152,7 +154,8 @@ export default function MapView({ events, selected, theme, now }: MapViewProps) 
     return () => markers.forEach((marker) => marker.remove());
   }, [map, pinsText]);
 
-  const points = events.flatMap((event) => (event.coords ? [event.coords.join()] : [])).join(';');
+  const inView = focused.some((event) => event.coords) ? focused : events;
+  const points = inView.flatMap((event) => (event.coords ? [event.coords.join()] : [])).join(';');
   const focus = selected?.coords ? `${selected.coords.join()}|${selected.coordsPrecision}` : null;
   useEffect(() => {
     if (!map) return;

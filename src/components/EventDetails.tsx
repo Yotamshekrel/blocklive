@@ -1,7 +1,7 @@
 import type { BlockEvent, EventSource } from '../../shared/event.ts';
 import { eventStatus, timeRangeLabel } from '../../shared/status.ts';
 import { israelClock, israelDay, israelDayLabel } from '../../shared/time.ts';
-import { dayName } from '../filters.ts';
+import { fullDay } from '../dayName.ts';
 import { Link } from '../router.tsx';
 import { useTitle } from '../useTitle.ts';
 import { placeTitle, sourceLabel } from './EventRow.tsx';
@@ -9,7 +9,9 @@ import { placeTitle, sourceLabel } from './EventRow.tsx';
 const CLOSURE_TEXT: Record<BlockEvent['closure'], string> = {
   approved: 'המשטרה פרסמה את הרחובות שאושרו לחסימה.',
   reported: 'אתר חדשות דיווח שהכביש חסום. אין לנו מועד פתיחה.',
-  possible: 'לא פורסמה רשימת רחובות לחסימה. ייתכנו חסימות באזור.',
+  expected: 'פורסם מראש שכביש ייחסם. זה לא אישור של המשטרה לרחובות מסוימים.',
+  possible: 'פורסמה הפגנה, ואף מקור לא כתב שכביש ייחסם. התנועה באזור עלולה להיות איטית.',
+  forbidden: 'בתנאי ההפגנה המשטרה אסרה לחסום כבישים. זה לא מבטיח שהכביש יישאר פתוח.',
 };
 
 function sourceTime({ publishedAt }: EventSource): string {
@@ -35,7 +37,7 @@ export function EventDetails({ event, now }: { event: BlockEvent | null; now: nu
       <div className="details-head" data-tone={status.tone}>
         <p className="details-status">{status.label}</p>
         <h1>{placeTitle(event)}</h1>
-        <p className="details-day">{dayName(event.day, now, israelDayLabel)}</p>
+        <p className="details-day">{fullDay(event.day, now)}</p>
         <p className="details-time">{timeRangeLabel(event)}</p>
       </div>
       <p>{CLOSURE_TEXT[event.closure]}</p>

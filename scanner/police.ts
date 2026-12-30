@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { POLICE_PAGE_URL } from '../shared/config.ts';
 import type { BlockEvent } from '../shared/event.ts';
 import { DAY_MS, israelDay, israelTimeToIso } from '../shared/time.ts';
+import { policeClosure } from './closure.ts';
 import { readBody, type Fetcher } from './http.ts';
 import { plainText, removeHidden, removePhones, shortHash } from './text.ts';
 
@@ -83,7 +84,8 @@ export function toEvent(record: PoliceRecord, cityByCode: ReadonlyMap<string, st
   const isEndUsable = rawEnd !== null && span > 0 && span <= MAX_SPAN_MS;
   const cityName = cityByCode.get(record.TeurYshuv) ?? '';
   const place = cleanPlace(record.Ktovet, cityName);
-  const { roads, intermittent } = parseApprovedRoads(record.Details?.DescriptionHtmlString ?? '');
+  const conditions = record.Details?.DescriptionHtmlString ?? '';
+  const { roads, intermittent } = parseApprovedRoads(conditions);
   const city = cityName.replace('תל אביב - יפו', 'תל אביב').slice(0, MAX_CITY_LENGTH) || null;
 
   return {
@@ -99,7 +101,7 @@ export function toEvent(record: PoliceRecord, cityByCode: ReadonlyMap<string, st
     end: isEndUsable ? rawEnd : null,
     note: rawEnd && !isEndUsable ? `ברישום המשטרה מופיע מועד סיום חריג: ${record.TaarichAd}` : null,
     policeStatus: removePhones(record.StatusMivtza).slice(0, MAX_STATUS_LENGTH) || null,
-    closure: roads.length > 0 ? 'approved' : 'possible',
+    closure: policeClosure(plainText(conditions), roads),
     official: true,
     reportedAt: null,
     coords: null,

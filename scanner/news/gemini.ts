@@ -16,6 +16,7 @@ A demonstration announced for a stated day and place also counts, as "planned", 
 Return one report per distinct place, only for facts stated in the item. Skip opinion, court cases, fines, history, roadworks, accidents and events outside Israel.
 mode: "blocking" = the road is blocked at publish time; "planned" = announced for later; "opened" = reopened.
 place: road, junction or street in Hebrew. city: Hebrew city name or null.
+closesRoads: true only if the item says that this road is or will be blocked, false for a demonstration alone.
 day: YYYY-MM-DD in Israel, resolved from the publish time. startClock and endClock: HH:MM only if the item states them, otherwise null. Never estimate.`;
 
 const responseSchema = {
@@ -30,8 +31,9 @@ const responseSchema = {
       day: { type: 'STRING' },
       startClock: { type: 'STRING', nullable: true },
       endClock: { type: 'STRING', nullable: true },
+      closesRoads: { type: 'BOOLEAN' },
     },
-    required: ['item', 'mode', 'place', 'city', 'day', 'startClock', 'endClock'],
+    required: ['item', 'mode', 'place', 'city', 'day', 'startClock', 'endClock', 'closesRoads'],
   },
 };
 

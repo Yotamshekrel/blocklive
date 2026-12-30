@@ -11,5 +11,7 @@ export const reportSchema = z.object({
   day: z.iso.date(),
   startClock: clock.nullable(),
   endClock: clock.nullable(),
+  /** The AI reader's view. It can only rule a closure out; the text itself must state one. */
+  closesRoads: z.boolean().optional(),
 });
 export type Report = z.infer<typeof reportSchema>;

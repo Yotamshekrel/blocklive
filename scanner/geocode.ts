@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { distanceKm } from '../shared/distance.ts';
 import type { BlockEvent } from '../shared/event.ts';
 import { DAY_MS } from '../shared/time.ts';
 import { errorMessage, readBody, type Fetcher } from './http.ts';
@@ -24,12 +25,6 @@ type Coords = z.infer<typeof coordsSchema>;
 const answerSchema = z.array(
   z.object({ lat: z.coerce.number(), lon: z.coerce.number(), display_name: z.string() }),
 );
-
-export function distanceKm([lonA, latA]: Coords, [lonB, latB]: Coords): number {
-  const kmPerDegree = 111.2;
-  const x = (lonA - lonB) * Math.cos((((latA + latB) / 2) * Math.PI) / 180);
-  return Math.hypot(x, latA - latB) * kmPerDegree;
-}
 
 /** "Tel Aviv district" covers a dozen other cities, so districts do not count as the city. */
 export function isInCity(address: string, city: string): boolean {

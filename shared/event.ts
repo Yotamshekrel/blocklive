@@ -16,9 +16,11 @@ export const sourceSchema = z.object({
  * How sure we are that a road is closed:
  * approved - the police published the exact streets.
  * reported - a news outlet says the road is blocked right now.
- * possible - a demonstration is planned; roads may be blocked.
+ * expected - a source says ahead of time that a road will be blocked.
+ * possible - only a demonstration was published, with nothing about roads.
+ * forbidden - only a demonstration, and the police forbid blocking roads.
  */
-export const closureSchema = z.enum(['approved', 'reported', 'possible']);
+export const closureSchema = z.enum(['approved', 'reported', 'expected', 'possible', 'forbidden']);
 
 export const eventSchema = z.object({
   id: z.string().min(1).max(80),

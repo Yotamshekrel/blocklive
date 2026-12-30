@@ -1,5 +1,6 @@
 import type { BlockEvent, EventSource } from '../shared/event.ts';
 import { DAY_MS, dayAndClockToIso, israelDay } from '../shared/time.ts';
+import { statesClosure } from './closure.ts';
 import type { NewsItem } from './news/feeds.ts';
 import type { Report } from './news/report.ts';
 import { comparable, shortHash } from './text.ts';
@@ -49,6 +50,7 @@ function toNewsEvent(group: readonly SourcedReport[]): BlockEvent {
   const timed = newestFirst.find((report) => report.startClock) ?? newest;
   const start = !isBlocking && timed.startClock ? dayAndClockToIso(newest.day, timed.startClock) : null;
   const end = start && timed.endClock ? dayAndClockToIso(newest.day, timed.endClock) : null;
+  const isClosureStated = group.some((report) => report.closesRoads !== false && statesClosure(report.item));
   const isFromOrganizers = group.every((report) => report.item.organizer);
   const plannedTitle = isFromOrganizers ? 'הפגנה שפרסמו המארגנים' : 'הפגנה שפורסמה בחדשות';
   return {
@@ -64,7 +66,7 @@ function toNewsEvent(group: readonly SourcedReport[]): BlockEvent {
     end: end && start && end > start ? end : null,
     note: null,
     policeStatus: null,
-    closure: isBlocking ? 'reported' : 'possible',
+    closure: isBlocking ? 'reported' : isClosureStated ? 'expected' : 'possible',
     official: false,
     reportedAt: isBlocking ? newest.item.publishedAt : null,
     coords: null,
@@ -74,11 +76,23 @@ function toNewsEvent(group: readonly SourcedReport[]): BlockEvent {
 }
 
 function isSamePlan(police: BlockEvent, news: BlockEvent): boolean {
-  if (news.closure !== 'possible' || police.day !== news.day) return false;
+  if (news.closure === 'reported' || police.day !== news.day) return false;
   if (!police.city || police.city !== news.city) return false;
-  const newsPlace = comparable(news.place);
-  const policePlaces = [police.place, ...police.roads, police.title].map(comparable);
-  return newsPlace !== comparable(news.city) && policePlaces.some((place) => ` ${place} `.includes(` ${newsPlace} `));
+  const city = comparable(police.city);
+  const policePlaces = [police.place, ...police.roads, police.title];
+  // "Nahariya junction" is a place of its own, although only the city's name is left without the word "junction".
+  const isCityJunction = /^(צומת|מחלף) /.test(news.place) && comparable(news.place) === city;
+  if (isCityJunction) return policePlaces.some((place) => ` ${place} `.includes(` ${news.place} `));
+  const newsPlace = ` ${comparable(news.place)} `.replace(` ${city} `, ' ').trim();
+  return newsPlace !== '' && policePlaces.some((place) => ` ${comparable(place)} `.includes(` ${newsPlace} `));
+}
+
+/** A closure that an outlet announces matters to a driver even when the police record does not mention it. */
+function withNews(event: BlockEvent, news: readonly BlockEvent[]): BlockEvent {
+  if (news.length === 0) return event;
+  const isUpgraded = event.closure !== 'approved' && news.some((item) => item.closure === 'expected');
+  const sources = [...event.sources, ...news.flatMap((item) => item.sources)].slice(0, MAX_SOURCES);
+  return { ...event, sources, closure: isUpgraded ? 'expected' : event.closure };
 }
 
 export function buildNewsEvents(reports: readonly SourcedReport[]): BlockEvent[] {
@@ -93,10 +107,7 @@ export function buildNewsEvents(reports: readonly SourcedReport[]): BlockEvent[]
 /** Joins news about a demonstration the police already list, and keeps the rest as separate events. */
 export function mergeEvents(police: readonly BlockEvent[], news: readonly BlockEvent[]): BlockEvent[] {
   const matches = new Map(news.map((item) => [item.id, police.find((event) => isSamePlan(event, item))?.id]));
-  const enriched = police.map((event) => {
-    const extra = news.filter((item) => matches.get(item.id) === event.id).flatMap((item) => item.sources);
-    return extra.length ? { ...event, sources: [...event.sources, ...extra].slice(0, MAX_SOURCES) } : event;
-  });
+  const enriched = police.map((event) => withNews(event, news.filter((item) => matches.get(item.id) === event.id)));
   return [...enriched, ...news.filter((item) => !matches.get(item.id))];
 }
 

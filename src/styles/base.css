@@ -12,6 +12,10 @@
   --grey: #6b7280;
   --green: #166534;
   --on-strong: #ffffff;
+  --sign: #0b4a8f;
+  --sign-text: #ffffff;
+  --header-height: 52px;
+  --search-height: 80px;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -27,6 +31,7 @@
   --grey: #9aa4b0;
   --green: #7bd69a;
   --on-strong: #14171a;
+  --sign: #0c3b70;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -68,14 +73,15 @@ button:disabled { cursor: default; opacity: 0.6; }
 
 .site-header {
   display: flex; align-items: center; gap: 1rem;
-  min-height: 56px; padding: 0 1rem; border-bottom: 1px solid var(--rule);
+  height: var(--header-height); padding: 0 1rem; background: var(--sign); color: var(--sign-text);
 }
 .brand {
   display: inline-flex; align-items: center; min-height: 44px;
-  font-size: 1.375rem; font-weight: 800; color: var(--text); text-decoration: none;
+  font-size: 1.375rem; font-weight: 800; color: inherit; text-decoration: none;
 }
-.updated { margin-inline-start: auto; font-size: 0.875rem; color: var(--text-quiet); }
-.site-header .text-button { font-size: 0.875rem; white-space: nowrap; }
+.updated { margin-inline-start: auto; font-size: 0.875rem; }
+.site-header .text-button { font-size: 0.875rem; white-space: nowrap; color: inherit; }
+.site-header :focus-visible, .search-bar :focus-visible { outline-color: var(--sign-text); }
 
 .site-footer {
   display: flex; flex-wrap: wrap; gap: 0.25rem 2rem; align-items: center;

@@ -2,48 +2,26 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fromForm, toForm } from '../src/admin/form.ts';
 import { decodeBase64, encodeBase64 } from '../src/admin/github.ts';
 import { staleSince } from '../src/data.ts';
-import { cityOptions, dayName, filterEvents, groupByDay } from '../src/filters.ts';
+import { fullDay, shortDay } from '../src/dayName.ts';
 import { eventIdFrom, eventPath } from '../src/router.tsx';
+import { searchFromHash, searchToHash } from '../src/search/address.ts';
 import type { DataFile } from '../shared/event.ts';
 import { applyEdits } from '../shared/overrides.ts';
 import { NOW, makeEvent } from './helpers.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('list filters', () => {
-  const today = makeEvent({ id: 'today' });
-  const tomorrow = makeEvent({
-    id: 'tomorrow', day: '2026-12-31', start: '2026-12-31T16:00:00.000Z', end: '2026-12-31T19:00:00.000Z', city: 'חדרה',
-  });
-  const parade = makeEvent({ id: 'parade', kind: 'other' });
-  const reported = makeEvent({
-    id: 'reported', closure: 'reported', city: null, start: null, end: null, reportedAt: new Date(NOW).toISOString(),
-  });
-  const all = [today, tomorrow, parade, reported];
-  const ids = (tab: 'now' | 'today' | 'tomorrow' | 'week', city: string | null = null, showOther = false) =>
-    filterEvents(all, { tab, city, showOther }, NOW).map((event) => event.id);
+test('days are named by how close they are', () => {
+  expect(shortDay('2026-12-30', NOW)).toBe('היום');
+  expect(shortDay('2026-12-31', NOW)).toBe('מחר');
+  expect(fullDay('2026-12-31', NOW)).toMatch(/^מחר, .*31/);
+  expect(fullDay('2027-01-03', NOW)).toBe(shortDay('2027-01-03', NOW));
+});
 
-  test('each tab shows its own time range', () => {
-    expect(ids('now')).toEqual(['reported']);
-    expect(ids('today')).toEqual(['today', 'reported']);
-    expect(ids('tomorrow')).toEqual(['tomorrow']);
-    expect(ids('week')).toEqual(['today', 'tomorrow', 'reported']);
-  });
-  test('other events appear only on request', () => {
-    expect(ids('today', null, true)).toContain('parade');
-  });
-  test('a city filter keeps reports whose city is unknown', () => {
-    expect(ids('week', 'חדרה')).toEqual(['tomorrow', 'reported']);
-  });
-  test('ended events disappear', () => {
-    expect(filterEvents([today], { tab: 'today', city: null, showOther: false }, NOW + 6 * 3_600_000)).toEqual([]);
-  });
-  test('groups by day and keeps the chosen city in the options', () => {
-    expect(groupByDay(all).map((group) => group.day)).toEqual(['2026-12-30', '2026-12-31']);
-    expect(cityOptions(all, 'אילת')).toEqual(['אילת', 'חדרה', 'תל אביב']);
-    expect(dayName('2026-12-31', NOW, (day) => day)).toBe('מחר, 2026-12-31');
-    expect(dayName('2027-01-03', NOW, (day) => day)).toBe('2027-01-03');
-  });
+test('a search survives a round trip through the address', () => {
+  expect(searchFromHash(searchToHash(' תל אביב 100% '))).toBe('תל אביב 100%');
+  expect(searchToHash('  ')).toBe('');
+  expect([searchFromHash('#main'), searchFromHash('#q=%E0%A4%A'), searchFromHash('')]).toEqual(['', '', '']);
 });
 
 describe('staleSince', () => {

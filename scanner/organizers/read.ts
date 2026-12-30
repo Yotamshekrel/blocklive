@@ -33,8 +33,8 @@ const WEEKLY_DAY =
   /יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי)(?: הזה| הקרוב)?(?:[\s,|]+(?:ה-?)?\d{1,2}[./]\d{1,2}(?![\d:]))?/g;
 const COMING_ROUND = /כל יום|יום \S+ (?:הזה|הקרוב)/;
 
-const toItem = (post: Post, name: string, url = post.url): NewsItem => ({
-  title: (post.lines[0] ?? '').slice(0, 300),
+const toItem = (post: Post, name: string, text: string, url = post.url): NewsItem => ({
+  title: text.slice(0, 1000),
   summary: '',
   url,
   publishedAt: post.publishedAt,
@@ -66,7 +66,7 @@ export function organizerReports(posts: readonly Post[], name: string): SourcedR
       if (!startClock || !statesDay(line) || isSkipped) return [];
       const place = findPlace(line);
       const day = findDay(line, publishedDay(post));
-      return place && day ? [{ mode: 'planned', ...place, day, startClock, endClock: null, item: toItem(post, name) }] : [];
+      return place && day ? [{ mode: 'planned', ...place, day, startClock, endClock: null, item: toItem(post, name, line) }] : [];
     });
   });
   return announced.filter((report) => !isCalledOff(report, posts));
@@ -93,7 +93,7 @@ export function weeklyJunctionReports(
   const day = statedDay ? findDay(statedDay, publishedDay(newest)) : null;
   const startClock = padClock(CLOCK.exec(text)?.[1]);
   if (!day || !startClock) return [];
-  const item = toItem(newest, name, pageUrl);
+  const item = toItem(newest, name, text, pageUrl);
   return junctions
     .map((junction): SourcedReport => ({ mode: 'planned', ...junction, day, startClock, endClock: null, item }))
     .filter((report) => !isCalledOff(report, posts));

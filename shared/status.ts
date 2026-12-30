@@ -9,12 +9,14 @@ export type StatusCode =
   | 'intermittent-now'
   | 'maybe-open'
   | 'approved'
+  | 'expected'
+  | 'forbidden'
   | 'police-approved'
   | 'pending'
   | 'unofficial'
   | 'ended';
 
-export type Tone = 'closed' | 'pending' | 'unofficial' | 'ended';
+export type Tone = 'closed' | 'expected' | 'protest' | 'ended';
 
 export interface EventStatus {
   code: StatusCode;
@@ -25,11 +27,13 @@ export interface EventStatus {
 const STATUS: Record<StatusCode, EventStatus> = {
   'blocked-now': { code: 'blocked-now', label: 'חסום עכשיו', tone: 'closed' },
   'intermittent-now': { code: 'intermittent-now', label: 'נחסם ונפתח לסירוגין עכשיו', tone: 'closed' },
-  'maybe-open': { code: 'maybe-open', label: 'ייתכן שנפתח', tone: 'unofficial' },
+  'maybe-open': { code: 'maybe-open', label: 'ייתכן שנפתח', tone: 'expected' },
   approved: { code: 'approved', label: 'חסימה מאושרת', tone: 'closed' },
-  'police-approved': { code: 'police-approved', label: 'הפגנה מאושרת, ייתכנו חסימות', tone: 'pending' },
-  pending: { code: 'pending', label: 'ממתין לאישור', tone: 'pending' },
-  unofficial: { code: 'unofficial', label: 'לא רשמי, ייתכנו חסימות', tone: 'unofficial' },
+  'police-approved': { code: 'police-approved', label: 'הפגנה מאושרת', tone: 'protest' },
+  pending: { code: 'pending', label: 'הפגנה, ממתין לאישור', tone: 'protest' },
+  unofficial: { code: 'unofficial', label: 'הפגנה, לא רשמי', tone: 'protest' },
+  expected: { code: 'expected', label: 'חסימה צפויה', tone: 'expected' },
+  forbidden: { code: 'forbidden', label: 'הפגנה, אסור לחסום כבישים', tone: 'protest' },
   ended: { code: 'ended', label: 'הסתיים', tone: 'ended' },
 };
 
@@ -44,6 +48,10 @@ export function lastMoment(event: BlockEvent): number {
   const endOfDay = dayAndClockToIso(addDays(event.day, 1), '00:00');
   return endOfDay ? Date.parse(endOfDay) : Number.POSITIVE_INFINITY;
 }
+
+/** Everything else is only a demonstration: no source said that a road closes. */
+export const isRoadClosure = ({ closure }: Pick<BlockEvent, 'closure'>): boolean =>
+  closure === 'approved' || closure === 'reported' || closure === 'expected';
 
 export function isInWindow(event: BlockEvent, now: number): boolean {
   if (!event.start) return false;
@@ -63,6 +71,7 @@ export function eventStatus(event: BlockEvent, now: number): EventStatus {
     if (!event.end && sinceStart > REPORT_FRESH_MS) return STATUS['maybe-open'];
     return event.intermittent ? STATUS['intermittent-now'] : STATUS['blocked-now'];
   }
+  if (event.closure === 'expected' || event.closure === 'forbidden') return STATUS[event.closure];
   if (!event.official) return STATUS.unofficial;
   return event.policeStatus === PENDING_POLICE_STATUS || !event.policeStatus
     ? STATUS.pending

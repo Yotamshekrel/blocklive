@@ -8,7 +8,7 @@ import { AdminPage } from './pages/AdminPage.tsx';
 import { DisclaimerPage } from './pages/DisclaimerPage.tsx';
 import { LivePage } from './pages/LivePage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
-import { eventIdFrom, usePath } from './router.tsx';
+import { eventIdFrom, scrollFor, usePath } from './router.tsx';
 import { useTheme } from './theme.ts';
 
 /** Moves keyboard and screen-reader focus to the new page, as a full page load would. */
@@ -17,7 +17,7 @@ function useFocusOnNavigation(path: string) {
   useEffect(() => {
     if (previous.current === path) return;
     previous.current = path;
-    window.scrollTo(0, 0);
+    window.scrollTo(0, scrollFor(path));
     document.getElementById('main')?.focus({ preventScroll: true });
   }, [path]);
 }

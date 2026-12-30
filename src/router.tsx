@@ -15,8 +15,14 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }
 
+let listScroll = 0;
+
+/** Where the reader was in the list before opening an event. */
+export const scrollFor = (path: string): number => (path === '/' ? listScroll : 0);
+
 export function navigate(path: string): void {
   if (path === window.location.pathname) return;
+  if (window.location.pathname === '/') listScroll = window.scrollY;
   window.history.pushState(null, '', path);
   window.dispatchEvent(new Event(NAVIGATE));
 }

@@ -6,7 +6,9 @@ import { fromForm, toForm, type EditForm } from './form.ts';
 const CLOSURE_LABEL: Record<BlockEvent['closure'], string> = {
   approved: 'חסימה מאושרת',
   reported: 'דיווח בחדשות',
-  possible: 'ייתכנו חסימות',
+  expected: 'חסימה צפויה',
+  possible: 'הפגנה בלבד',
+  forbidden: 'הפגנה, אסור לחסום כבישים',
 };
 
 interface EditEventProps {
